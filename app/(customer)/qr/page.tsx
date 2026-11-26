@@ -1,10 +1,18 @@
+import { redirect } from "next/navigation";
 import connectToDatabase from "@/lib/mongodb";
 import { Table } from "@/models/Table";
 import { verifyRole } from "@/app/actions/auth";
 import QRGeneratorClient from "./QRGeneratorClient";
 
+export const dynamic = "force-dynamic";
+
 export default async function QRPage() {
-  await verifyRole(["admin", "cashier"]);
+  try {
+    await verifyRole(["admin", "cashier"]);
+  } catch {
+    redirect("/login?callbackUrl=/qr");
+  }
+
   await connectToDatabase();
   const dbTables = await Table.find().lean();
   
