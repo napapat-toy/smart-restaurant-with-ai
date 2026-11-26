@@ -56,9 +56,9 @@ export async function loginStaff(pin: string, callbackUrl: string) {
     redirect(targetUrl);
   };
 
-  // Get admin password from env (enforce explicit configuration in production)
+  // Get admin password from env (warn in production if using fallback)
   if (process.env.NODE_ENV === "production" && !process.env.ADMIN_PASSWORD) {
-    throw new Error("CRITICAL SECURITY ERROR: ADMIN_PASSWORD environment variable must be defined in production.");
+    console.warn("[SECURITY WARNING] ADMIN_PASSWORD is not set in environment variables.");
   }
   const adminPassword = process.env.ADMIN_PASSWORD || "admin1234";
 

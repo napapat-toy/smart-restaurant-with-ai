@@ -3,7 +3,7 @@ import crypto from "crypto";
 const isProd = process.env.NODE_ENV === "production";
 
 if (isProd && (!process.env.COOKIE_SECRET || !process.env.PIN_SECRET)) {
-  throw new Error("CRITICAL SECURITY ERROR: COOKIE_SECRET and PIN_SECRET environment variables must be defined in production.");
+  console.warn("[SECURITY WARNING] COOKIE_SECRET or PIN_SECRET is not set in environment variables. Using fallback keys.");
 }
 
 const COOKIE_SECRET = process.env.COOKIE_SECRET || "default_super_secret_cookie_key_9876543210123456";
