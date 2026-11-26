@@ -7,13 +7,13 @@ import { Order } from "@/models/Order";
 import { RateLimit } from "@/models/RateLimit";
 
 export async function submitOrder(
-  tableId: string, 
-  token: string, 
-  cartItems: { 
-    itemId: string; 
-    quantity: number; 
-    note?: string; 
-    selectedOptions?: { groupName: string; choiceName: string; priceDelta: number }[] 
+  tableId: string,
+  token: string,
+  cartItems: {
+    itemId: string;
+    quantity: number;
+    note?: string;
+    selectedOptions?: { groupName: string; choiceName: string; priceDelta: number }[]
   }[]
 ) {
   try {
@@ -31,7 +31,7 @@ export async function submitOrder(
     // 2. Prevent API Spamming (Order Rate Limiting)
     const rateLimitKey = `order_limit_${table.tableNumber}`;
     const rateLimit = await RateLimit.findOne({ ip: rateLimitKey });
-    
+
     if (rateLimit && rateLimit.attempts >= 5) {
       return { success: false, error: "คุณสั่งอาหารถี่เกินไป กรุณารอ 2 นาที" };
     }
@@ -41,16 +41,16 @@ export async function submitOrder(
       rateLimit.attempts += 1;
       await rateLimit.save();
     } else {
-      await RateLimit.create({ 
-        ip: rateLimitKey, 
-        attempts: 1, 
+      await RateLimit.create({
+        ip: rateLimitKey,
+        attempts: 1,
         expireAt: new Date(Date.now() + 2 * 60 * 1000) // 2 minutes window
       });
     }
 
     // 3. Secure Price Calculation
     let totalAmount = 0;
-    
+
     // Using Promise.all to fetch all items securely
     const orderItems = await Promise.all(cartItems.map(async (item) => {
       let realMenuItem;
@@ -59,17 +59,17 @@ export async function submitOrder(
       } catch {
         throw new Error(`Invalid Menu Item ID: ${item.itemId}. (อาจเป็นข้อมูลเก่า กรุณาล้างตะกร้า)`);
       }
-      
+
       if (!realMenuItem) throw new Error(`Menu item ${item.itemId} not found`);
 
       // Verify the option prices securely by matching item.selectedOptions with realMenuItem.options
       const verifiedOptions = (item.selectedOptions || []).map(opt => {
         const optionGroup = (realMenuItem.options || []).find((g: any) => g.name === opt.groupName);
         if (!optionGroup) throw new Error(`Option group ${opt.groupName} not found in menu item`);
-        
+
         const choice = optionGroup.choices.find((c: any) => c.name === opt.choiceName);
         if (!choice) throw new Error(`Choice ${opt.choiceName} not found in option group ${opt.groupName}`);
-        
+
         return {
           groupName: opt.groupName,
           choiceName: opt.choiceName,
@@ -114,14 +114,14 @@ export async function submitOrder(
 
 export async function getTableOrders(tableId: string, token?: string) {
   await connectToDatabase();
-  
+
   const query: any = { tableId };
   if (token) {
     query.token = token;
   }
-  
+
   const orders = await Order.find(query).sort({ createdAt: -1 }).lean();
-  
+
   return orders.map((o: any) => ({
     id: o._id.toString(),
     tableId: o.tableId,
@@ -143,11 +143,18 @@ export async function getTableOrders(tableId: string, token?: string) {
   }));
 }
 
-export async function cancelOrder(orderId: string) {
+export async function cancelOrder(orderId: string, tableId: string, token: string) {
   await connectToDatabase();
+
+  // Verify table session token to prevent cross-table IDOR cancellation
+  const table = await Table.findOne({ tableNumber: tableId, token });
+  if (!table) {
+    return { success: false, error: "ลิงก์โต๊ะไม่ถูกต้อง หรือหมดอายุแล้ว" };
+  }
+
   const order = await Order.findById(orderId);
-  if (order && order.status === 'Pending') {
-    order.status = 'Cancelled';
+  if (order && order.tableId === table.tableNumber && order.token === token && order.status === "Pending") {
+    order.status = "Cancelled";
     await order.save();
     return { success: true };
   }

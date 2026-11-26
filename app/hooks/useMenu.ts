@@ -191,7 +191,7 @@ export function useMenu({ tableNumber, token, initialMenuItems, initialCategorie
 
   const handleCancelOrder = async (orderId: string) => {
     if (!confirm("คุณแน่ใจหรือไม่ว่าต้องการยกเลิกออเดอร์นี้?")) return;
-    const res = await cancelOrder(orderId);
+    const res = await cancelOrder(orderId, tableNumber, token);
     if (res.success) {
       fetchHistory();
     } else {

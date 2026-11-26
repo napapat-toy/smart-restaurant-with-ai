@@ -1,8 +1,10 @@
 import connectToDatabase from "@/lib/mongodb";
 import { Table } from "@/models/Table";
+import { verifyRole } from "@/app/actions/auth";
 import QRGeneratorClient from "./QRGeneratorClient";
 
 export default async function QRPage() {
+  await verifyRole(["admin", "cashier"]);
   await connectToDatabase();
   const dbTables = await Table.find().lean();
   

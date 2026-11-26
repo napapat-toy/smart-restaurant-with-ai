@@ -1,5 +1,11 @@
 import crypto from "crypto";
 
+const isProd = process.env.NODE_ENV === "production";
+
+if (isProd && (!process.env.COOKIE_SECRET || !process.env.PIN_SECRET)) {
+  throw new Error("CRITICAL SECURITY ERROR: COOKIE_SECRET and PIN_SECRET environment variables must be defined in production.");
+}
+
 const COOKIE_SECRET = process.env.COOKIE_SECRET || "default_super_secret_cookie_key_9876543210123456";
 const PIN_SECRET = process.env.PIN_SECRET || "default_super_secret_pin_key_1234567890123456";
 

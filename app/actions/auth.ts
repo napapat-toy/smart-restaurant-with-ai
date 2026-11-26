@@ -46,7 +46,7 @@ export async function loginStaff(pin: string, callbackUrl: string) {
     if (callbackUrl) {
       if (role === "admin") {
         targetUrl = callbackUrl;
-      } else if (role === "cashier" && callbackUrl.startsWith("/cashier")) {
+      } else if (role === "cashier" && (callbackUrl.startsWith("/cashier") || callbackUrl.startsWith("/qr"))) {
         targetUrl = callbackUrl;
       } else if (role === "kitchen" && callbackUrl.startsWith("/kitchen")) {
         targetUrl = callbackUrl;
@@ -56,7 +56,10 @@ export async function loginStaff(pin: string, callbackUrl: string) {
     redirect(targetUrl);
   };
 
-  // Get admin password from env
+  // Get admin password from env (enforce explicit configuration in production)
+  if (process.env.NODE_ENV === "production" && !process.env.ADMIN_PASSWORD) {
+    throw new Error("CRITICAL SECURITY ERROR: ADMIN_PASSWORD environment variable must be defined in production.");
+  }
   const adminPassword = process.env.ADMIN_PASSWORD || "admin1234";
 
   // Check Admin
@@ -95,7 +98,6 @@ export async function logoutStaff() {
   cookieStore.delete("staff_role_admin");
   cookieStore.delete("staff_role_cashier");
   cookieStore.delete("staff_role_kitchen");
-  cookieStore.delete("staff_role");
   redirect("/login");
 }
 
@@ -114,7 +116,7 @@ async function setAuthCookie(role: "admin" | "cashier" | "kitchen") {
 export async function verifyRole(allowedRoles: ("admin" | "cashier" | "kitchen")[]) {
   const cookieStore = await cookies();
   
-  // Check role-specific cookies first
+  // Check role-specific signed cookies
   for (const role of allowedRoles) {
     const signedVal = cookieStore.get(`staff_role_${role}`)?.value;
     if (signedVal) {
@@ -122,15 +124,6 @@ export async function verifyRole(allowedRoles: ("admin" | "cashier" | "kitchen")
       if (roleVal === role) {
         return role;
       }
-    }
-  }
-
-  // Fallback to legacy cookie for backward compatibility (signed or unsigned)
-  const legacyVal = cookieStore.get("staff_role")?.value;
-  if (legacyVal) {
-    const verifiedRole = verifyToken(legacyVal) || legacyVal; // Try to verify, fallback to raw
-    if (allowedRoles.includes(verifiedRole as any)) {
-      return verifiedRole;
     }
   }
 
