@@ -1,5 +1,6 @@
 "use server";
 
+import mongoose from "mongoose";
 import connectToDatabase from "@/lib/mongodb";
 import { MenuItem } from "@/models/MenuItem";
 import { Table } from "@/models/Table";
@@ -48,19 +49,27 @@ export async function submitOrder(
       });
     }
 
-    // 3. Secure Price Calculation
+    // 3. Secure Price Calculation (single batch query to prevent N+1)
     let totalAmount = 0;
 
-    // Using Promise.all to fetch all items securely
-    const orderItems = await Promise.all(cartItems.map(async (item) => {
-      let realMenuItem;
-      try {
-        realMenuItem = await MenuItem.findById(item.itemId);
-      } catch {
+    for (const item of cartItems) {
+      if (!mongoose.Types.ObjectId.isValid(item.itemId)) {
         throw new Error(`Invalid Menu Item ID: ${item.itemId}. (อาจเป็นข้อมูลเก่า กรุณาล้างตะกร้า)`);
       }
+    }
+
+    const uniqueItemIds = Array.from(new Set(cartItems.map(item => item.itemId)));
+    const dbMenuItems = await MenuItem.find({ _id: { $in: uniqueItemIds } });
+    const menuMap = new Map<string, any>(dbMenuItems.map((m: any) => [m._id.toString(), m]));
+
+    const orderItems = cartItems.map((item) => {
+      const realMenuItem = menuMap.get(item.itemId);
 
       if (!realMenuItem) throw new Error(`Menu item ${item.itemId} not found`);
+
+      if (!realMenuItem.isAvailable || realMenuItem.soldOutToday) {
+        throw new Error(`เมนู "${realMenuItem.name}" หมดหรือปิดจำหน่ายชั่วคราว กรุณาลบออกจากตะกร้า`);
+      }
 
       // Verify the option prices securely by matching item.selectedOptions with realMenuItem.options
       const verifiedOptions = (item.selectedOptions || []).map(opt => {
@@ -89,7 +98,7 @@ export async function submitOrder(
         note: item.note || "",
         selectedOptions: verifiedOptions
       };
-    }));
+    });
 
     const newOrder = new Order({
       tableId: table.tableNumber, // Use tableNumber as the identifier for simplicity

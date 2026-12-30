@@ -28,6 +28,23 @@ export function KitchenOrderCard({ order, timeAgo, handleUpdateStatus }: Kitchen
             </div>
             <div className="flex-1">
               <p className="font-semibold text-white text-lg leading-tight">{item.name}</p>
+              {item.selectedOptions && item.selectedOptions.length > 0 && (
+                <div className="flex flex-wrap gap-1.5 mt-1.5">
+                  {item.selectedOptions.map(
+                    (
+                      opt: { groupName: string; choiceName: string; priceDelta?: number },
+                      optIdx: number
+                    ) => (
+                      <span
+                        key={`${opt.groupName}-${opt.choiceName}-${optIdx}`}
+                        className="text-xs bg-slate-800/80 text-sky-300 border border-slate-700/80 px-2 py-0.5 rounded-md leading-snug"
+                      >
+                        {opt.groupName}: {opt.choiceName}
+                      </span>
+                    )
+                  )}
+                </div>
+              )}
               {item.note && (
                 <p className="kitchen-item-note">
                   * {item.note}

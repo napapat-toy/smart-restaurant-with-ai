@@ -136,6 +136,10 @@ const CATEGORY_PAIRINGS: Record<string, string[]> = {
   "เครื่องดื่ม": ["ของทานเล่น", "เมนูราดข้าว", "เมนูเส้น"]
 };
 
+export async function clearRecommendationCache() {
+  recommendationCache.clear();
+}
+
 export async function getAIRecommendations(cartItems: { id: string; name: string; category: string }[]) {
   // Generate cache key from sorted cart item IDs
   const sortedIds = [...cartItems].map(item => item.id).sort().join(",");
@@ -150,8 +154,8 @@ export async function getAIRecommendations(cartItems: { id: string; name: string
   try {
     await connectToDatabase();
     
-    // Fetch all available menu items
-    const allItems = await MenuItem.find({ isAvailable: true }).lean();
+    // Fetch all available menu items (excluding items sold out today)
+    const allItems = await MenuItem.find({ isAvailable: true, soldOutToday: { $ne: true } }).lean();
     if (allItems.length === 0) return [];
     
     const formattedAllItems = allItems.map((item: any) => ({
@@ -251,7 +255,7 @@ export async function getAIRecommendations(cartItems: { id: string; name: string
   } catch (error) {
     console.error("Local rules recommendation failed:", error);
     try {
-      const allItems = await MenuItem.find({ isAvailable: true }).lean();
+      const allItems = await MenuItem.find({ isAvailable: true, soldOutToday: { $ne: true } }).lean();
       const formattedAllItems = allItems.map((item: any) => ({
         id: item._id.toString(),
         name: item.name,

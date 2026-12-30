@@ -5,6 +5,7 @@ import { Order } from "@/models/Order";
 import { MenuItem } from "@/models/MenuItem";
 import { verifyRole } from "./auth";
 import { revalidateTag } from "next/cache";
+import { clearRecommendationCache } from "./recommendations";
 
 export async function getActiveOrders() {
   await verifyRole(["admin", "kitchen"]);
@@ -56,6 +57,7 @@ export async function toggleMenuSoldOut(menuItemId: string, soldOut: boolean) {
   await MenuItem.findByIdAndUpdate(menuItemId, { soldOutToday: soldOut });
   // Invalidate the menu cache so customers see the change within 30s
   revalidateTag("menu-items", "max");
+  await clearRecommendationCache();
   return { success: true };
 }
 
