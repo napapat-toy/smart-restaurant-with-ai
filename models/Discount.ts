@@ -6,6 +6,7 @@ export interface IDiscount extends Document {
   type: "percentage" | "fixed";
   value: number;
   minOrderAmount: number;
+  maxDiscountAmount: number;
   isActive: boolean;
   usageCount: number;
   maxUsage: number; // 0 = unlimited
@@ -22,6 +23,7 @@ const DiscountSchema = new Schema<IDiscount>(
     type: { type: String, enum: ["percentage", "fixed"], required: true },
     value: { type: Number, required: true, min: 0 },
     minOrderAmount: { type: Number, default: 0 },
+    maxDiscountAmount: { type: Number, default: 0 },
     isActive: { type: Boolean, default: true },
     usageCount: { type: Number, default: 0 },
     maxUsage: { type: Number, default: 0 }, // 0 = unlimited

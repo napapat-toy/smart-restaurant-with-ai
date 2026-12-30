@@ -4,6 +4,8 @@ import connectToDatabase from "@/lib/mongodb";
 import { MenuItem } from "@/models/MenuItem";
 import { Order } from "@/models/Order";
 import { Table } from "@/models/Table";
+import { Settings } from "@/models/Settings";
+import { isSoldOutEffective } from "@/lib/utils";
 
 // Memory cache for storing recommendation results
 const recommendationCache = new Map<string, { items: any[]; timestamp: number }>();
@@ -13,6 +15,31 @@ const CACHE_TTL = 30 * 60 * 1000; // 30 minutes cache TTL
 // Key: item name → Value: array of co-ordered item names sorted by frequency
 const learnedPairings = new Map<string, string[]>();
 let learnedPairingsLastUpdated: number | null = null;
+
+async function ensureLearnedPairingsLoaded() {
+  if (learnedPairingsLastUpdated !== null) return;
+  const settings = await Settings.findOne()
+    .select("learnedPairings learnedPairingsLastUpdated")
+    .lean() as { learnedPairings?: Record<string, string[]>; learnedPairingsLastUpdated?: Date | string | null } | null;
+
+  if (!settings) return;
+
+  if (settings.learnedPairings && typeof settings.learnedPairings === "object") {
+    learnedPairings.clear();
+    for (const [key, value] of Object.entries(settings.learnedPairings)) {
+      if (Array.isArray(value)) {
+        learnedPairings.set(key, value);
+      }
+    }
+  }
+
+  if (settings.learnedPairingsLastUpdated) {
+    const ts = new Date(settings.learnedPairingsLastUpdated).getTime();
+    if (!isNaN(ts)) {
+      learnedPairingsLastUpdated = ts;
+    }
+  }
+}
 
 // แผนผังการแนะนำอาหารแบบรายเมนู (Direct Item Pairing)
 // คีย์คือชื่อเมนูที่อยู่ในตะกร้า, ค่าคืออาเรย์ของชื่อเมนูที่ควรแนะนำคู่กัน
@@ -153,9 +180,13 @@ export async function getAIRecommendations(cartItems: { id: string; name: string
 
   try {
     await connectToDatabase();
+    await ensureLearnedPairingsLoaded();
     
-    // Fetch all available menu items (excluding items sold out today)
-    const allItems = await MenuItem.find({ isAvailable: true, soldOutToday: { $ne: true } }).lean();
+    // Fetch all available menu items (excluding items effectively sold out today)
+    const rawItems = await MenuItem.find({ isAvailable: true }).lean();
+    const allItems = rawItems.filter(
+      (item: any) => !isSoldOutEffective(item.soldOutToday, item.soldOutDate)
+    );
     if (allItems.length === 0) return [];
     
     const formattedAllItems = allItems.map((item: any) => ({
@@ -255,7 +286,10 @@ export async function getAIRecommendations(cartItems: { id: string; name: string
   } catch (error) {
     console.error("Local rules recommendation failed:", error);
     try {
-      const allItems = await MenuItem.find({ isAvailable: true, soldOutToday: { $ne: true } }).lean();
+      const rawItems = await MenuItem.find({ isAvailable: true }).lean();
+      const allItems = rawItems.filter(
+        (item: any) => !isSoldOutEffective(item.soldOutToday, item.soldOutDate)
+      );
       const formattedAllItems = allItems.map((item: any) => ({
         id: item._id.toString(),
         name: item.name,
@@ -330,6 +364,17 @@ export async function learnPairingsFromOrders(): Promise<{ pairsLearned: number;
 
   learnedPairingsLastUpdated = Date.now();
 
+  // Persist to existing Settings document (no upsert so required PIN fields are never omitted)
+  await Settings.findOneAndUpdate(
+    {},
+    {
+      $set: {
+        learnedPairings: Object.fromEntries(learnedPairings),
+        learnedPairingsLastUpdated: new Date(learnedPairingsLastUpdated),
+      },
+    }
+  );
+
   // Clear old recommendation cache so next requests use fresh learned pairings
   recommendationCache.clear();
 
@@ -340,6 +385,8 @@ export async function learnPairingsFromOrders(): Promise<{ pairsLearned: number;
 }
 
 export async function getLearnedPairingsStatus() {
+  await connectToDatabase();
+  await ensureLearnedPairingsLoaded();
   return {
     pairsLearned: learnedPairings.size,
     updatedAt: learnedPairingsLastUpdated ? new Date(learnedPairingsLastUpdated).toISOString() : null,

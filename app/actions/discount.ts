@@ -38,6 +38,10 @@ export async function validateDiscount(code: string, orderAmount: number): Promi
   let discountAmount = 0;
   if (discount.type === "percentage") {
     discountAmount = Math.round(orderAmount * (discount.value / 100));
+    if (discount.maxDiscountAmount > 0) {
+      discountAmount = Math.min(discountAmount, discount.maxDiscountAmount);
+    }
+    discountAmount = Math.min(discountAmount, orderAmount);
   } else {
     discountAmount = Math.min(discount.value, orderAmount); // Can't discount more than total
   }
@@ -77,6 +81,7 @@ export async function getDiscounts() {
     type: d.type,
     value: d.value,
     minOrderAmount: d.minOrderAmount,
+    maxDiscountAmount: d.maxDiscountAmount || 0,
     isActive: d.isActive,
     usageCount: d.usageCount,
     maxUsage: d.maxUsage,
@@ -92,6 +97,7 @@ export async function createDiscount(data: {
   type: "percentage" | "fixed";
   value: number;
   minOrderAmount: number;
+  maxDiscountAmount?: number;
   maxUsage: number;
   startsAt: string | null;
   expiresAt: string | null;
@@ -112,6 +118,7 @@ export async function createDiscount(data: {
     type: data.type,
     value: data.value,
     minOrderAmount: data.minOrderAmount || 0,
+    maxDiscountAmount: data.maxDiscountAmount || 0,
     maxUsage: data.maxUsage || 0,
     startsAt: data.startsAt ? new Date(data.startsAt) : null,
     expiresAt: data.expiresAt ? new Date(data.expiresAt) : null,

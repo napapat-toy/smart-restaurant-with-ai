@@ -115,3 +115,32 @@ export function formatTimeAgo(date: Date | string | number): string {
   if (minutes < 1) return "เมื่อกี้";
   return `${minutes} นาทีที่แล้ว`;
 }
+
+const BANGKOK_OFFSET_MS = 7 * 60 * 60 * 1000;
+
+/**
+ * Returns a Date representing 00:00:00.000 of the current calendar date in Asia/Bangkok (UTC+7).
+ */
+export function getStartOfBangkokDay(now: Date = new Date()): Date {
+  const shifted = new Date(now.getTime() + BANGKOK_OFFSET_MS);
+  const midnightUtc = Date.UTC(
+    shifted.getUTCFullYear(),
+    shifted.getUTCMonth(),
+    shifted.getUTCDate()
+  );
+  return new Date(midnightUtc - BANGKOK_OFFSET_MS);
+}
+
+/**
+ * Checks whether a menu item is effectively sold out today (Asia/Bangkok).
+ * Items marked sold out on an earlier Bangkok calendar day automatically reset.
+ */
+export function isSoldOutEffective(
+  soldOutToday?: boolean,
+  soldOutDate?: Date | string | null
+): boolean {
+  if (soldOutToday !== true || !soldOutDate) return false;
+  const parsed = new Date(soldOutDate);
+  if (isNaN(parsed.getTime())) return false;
+  return parsed >= getStartOfBangkokDay();
+}

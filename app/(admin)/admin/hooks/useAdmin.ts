@@ -1,7 +1,9 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { 
+  getAdminData,
   generateNewPins, 
   toggleMenuItemStatus, 
   deleteMenuItem, 
@@ -19,6 +21,7 @@ interface UseAdminProps {
 }
 
 export function useAdmin({ initialData }: UseAdminProps) {
+  const router = useRouter();
   const [activeTab, setActiveTab] = useState<"pins" | "menu" | "tables" | "categories" | "analytics" | "discounts" | "orders">("pins");
   const [data, setData] = useState(initialData);
   const [isLoading, setIsLoading] = useState(false);
@@ -38,11 +41,21 @@ export function useAdmin({ initialData }: UseAdminProps) {
     options: [] as any[] // [{ name, required, allowMultiple, choices: [{ name, priceDelta }] }]
   });
 
+  const refreshAdminData = async () => {
+    const fresh = await getAdminData();
+    setData(fresh);
+    router.refresh();
+  };
+
   const handleGeneratePins = async () => {
     if (!confirm("ต้องการสร้างรหัส PIN ใหม่ใช่หรือไม่? (พนักงานเดิมจะต้องใช้รหัสใหม่)")) return;
     setIsLoading(true);
-    await generateNewPins();
-    window.location.reload();
+    try {
+      await generateNewPins();
+      await refreshAdminData();
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   const handleToggleMenu = async (id: string, currentStatus: boolean) => {
@@ -65,29 +78,33 @@ export function useAdmin({ initialData }: UseAdminProps) {
   const handleSaveMenu = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsLoading(true);
-    const menuData = {
-      ...newMenu,
-      price: parseFloat(newMenu.price)
-    };
-    
-    if (editingMenuId) {
-      await updateMenuItem(editingMenuId, menuData);
-    } else {
-      await addMenuItem(menuData);
+    try {
+      const menuData = {
+        ...newMenu,
+        price: parseFloat(newMenu.price)
+      };
+      
+      if (editingMenuId) {
+        await updateMenuItem(editingMenuId, menuData);
+      } else {
+        await addMenuItem(menuData);
+      }
+      
+      setIsAddMenuModalOpen(false);
+      setEditingMenuId(null);
+      setNewMenu({ 
+        name: "", 
+        description: "", 
+        price: "", 
+        category: data.categories?.[0]?.name || "อาหารคาว", 
+        image: "https://images.unsplash.com/photo-1546069901-ba9599a7e63c", 
+        isAvailable: true, 
+        options: [] 
+      });
+      await refreshAdminData();
+    } finally {
+      setIsLoading(false);
     }
-    
-    setIsAddMenuModalOpen(false);
-    setEditingMenuId(null);
-    setNewMenu({ 
-      name: "", 
-      description: "", 
-      price: "", 
-      category: data.categories?.[0]?.name || "อาหารคาว", 
-      image: "https://images.unsplash.com/photo-1546069901-ba9599a7e63c", 
-      isAvailable: true, 
-      options: [] 
-    });
-    window.location.reload();
   };
 
   const handleOpenEditMenu = (menu: any) => {
@@ -108,16 +125,24 @@ export function useAdmin({ initialData }: UseAdminProps) {
     const num = prompt("ระบุหมายเลขโต๊ะใหม่ (เช่น 11):");
     if (!num) return;
     setIsLoading(true);
-    const res = await addTable(num);
-    if (res?.error) alert(res.error);
-    window.location.reload();
+    try {
+      const res = await addTable(num);
+      if (res?.error) alert(res.error);
+      await refreshAdminData();
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   const handleResetToken = async (id: string) => {
     if (!confirm("การรีเซ็ต Token จะทำให้ QR Code เดิมของโต๊ะนี้ใช้งานไม่ได้ ต้องพิมพ์ QR Code ใหม่ ยืนยันหรือไม่?")) return;
     setIsLoading(true);
-    await generateTableToken(id);
-    window.location.reload();
+    try {
+      await generateTableToken(id);
+      await refreshAdminData();
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   // Option Customizations
@@ -191,20 +216,28 @@ export function useAdmin({ initialData }: UseAdminProps) {
     e.preventDefault();
     if (!newCategoryName.trim()) return;
     setIsLoading(true);
-    const res = await addCategory(newCategoryName.trim());
-    if (res?.error) {
-      alert(res.error);
-    } else {
-      setNewCategoryName("");
-      window.location.reload();
+    try {
+      const res = await addCategory(newCategoryName.trim());
+      if (res?.error) {
+        alert(res.error);
+      } else {
+        setNewCategoryName("");
+        await refreshAdminData();
+      }
+    } finally {
+      setIsLoading(false);
     }
   };
 
   const handleDeleteCategory = async (id: string) => {
     if (!confirm("ต้องการลบหมวดหมู่นี้ใช่หรือไม่? (เมนูอาหารที่เป็นหมวดหมู่นี้จะไม่แสดงหากไม่มีหมวดหมู่)")) return;
     setIsLoading(true);
-    await deleteCategory(id);
-    window.location.reload();
+    try {
+      await deleteCategory(id);
+      await refreshAdminData();
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   const handleMoveCategory = async (index: number, direction: "up" | "down") => {
@@ -221,9 +254,13 @@ export function useAdmin({ initialData }: UseAdminProps) {
       return;
     }
     setIsLoading(true);
-    const orderedIds = list.map(c => c._id);
-    await reorderCategories(orderedIds);
-    window.location.reload();
+    try {
+      const orderedIds = list.map(c => c._id);
+      await reorderCategories(orderedIds);
+      await refreshAdminData();
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {

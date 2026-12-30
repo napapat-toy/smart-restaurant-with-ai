@@ -20,6 +20,9 @@ export interface IOrder extends Document {
   token?: string;
   items: IOrderItem[];
   totalAmount: number;
+  subtotalAmount?: number;
+  discountCode?: string;
+  discountAmount?: number;
   status: "Pending" | "Cooking" | "Served" | "Paid" | "Cancelled";
   createdAt: Date;
   updatedAt: Date;
@@ -55,6 +58,9 @@ const OrderSchema = new Schema<IOrder>(
     token: { type: String, index: true },
     items: [OrderItemSchema],
     totalAmount: { type: Number, required: true },
+    subtotalAmount: { type: Number },
+    discountCode: { type: String, default: "" },
+    discountAmount: { type: Number, default: 0 },
     status: {
       type: String,
       enum: ["Pending", "Cooking", "Served", "Paid", "Cancelled"],

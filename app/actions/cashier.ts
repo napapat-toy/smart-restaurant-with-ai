@@ -128,19 +128,24 @@ export async function processPayment(tableId: string, discountCode?: string, dis
       ? await Order.find({ tableId: table.tableNumber, ...ACTIVE_ORDER_QUERY }).session(txSession)
       : await Order.find({ tableId: table.tableNumber, ...ACTIVE_ORDER_QUERY });
 
+    for (const order of unpaidOrders) {
+      order.subtotalAmount = order.totalAmount;
+      order.discountAmount = 0;
+    }
+
     if (discountAmount && discountAmount > 0) {
       const totalBeforeDiscount = unpaidOrders.reduce((sum, o) => sum + o.totalAmount, 0);
       if (totalBeforeDiscount > 0) {
         let remainingDiscount = discountAmount;
         for (let i = 0; i < unpaidOrders.length; i++) {
           const order = unpaidOrders[i];
-          if (i === unpaidOrders.length - 1) {
-            order.totalAmount = Math.max(0, order.totalAmount - remainingDiscount);
-          } else {
-            const share = Math.min(order.totalAmount, Math.round((order.totalAmount / totalBeforeDiscount) * discountAmount));
-            order.totalAmount = order.totalAmount - share;
-            remainingDiscount -= share;
-          }
+          const share = i === unpaidOrders.length - 1
+            ? Math.min(order.totalAmount, remainingDiscount)
+            : Math.min(order.totalAmount, Math.round((order.totalAmount / totalBeforeDiscount) * discountAmount));
+          order.discountCode = discountCode || "";
+          order.discountAmount = share;
+          order.totalAmount = Math.max(0, order.totalAmount - share);
+          remainingDiscount -= share;
         }
       }
     }

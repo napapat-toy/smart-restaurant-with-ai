@@ -13,6 +13,8 @@ export default function CashierClient() {
     showSuccess,
     isMember,
     printModalOpen,
+    moveModalOpen,
+    selectedMoveTargetId,
     printRef,
     promoCodeInput,
     appliedPromo,
@@ -24,13 +26,16 @@ export default function CashierClient() {
     setIsMember,
     setPromoCodeInput,
     setPrintModalOpen,
+    setSelectedMoveTargetId,
     handleApplyPromo,
     handleRemovePromo,
     handlePayment,
     handleOpenTable,
     handlePrint,
     handleCancelTable,
-    handleMoveTable,
+    openMoveTableModal,
+    closeMoveTableModal,
+    handleConfirmMoveTable,
   } = useCashier();
 
   return (
@@ -113,7 +118,7 @@ export default function CashierClient() {
             <div className="flex items-center gap-2">
               {selectedTable.status === 'Occupied' && (
                 <>
-                  <button onClick={handleMoveTable} disabled={isProcessing} className="btn-action-blue" title="ย้ายโต๊ะ">
+                  <button onClick={openMoveTableModal} disabled={isProcessing} className="btn-action-blue" title="ย้ายโต๊ะ">
                     <ArrowRightLeft size={18} />
                   </button>
                   <button onClick={handleCancelTable} disabled={isProcessing} className="btn-action-rose" title="ยกเลิกโต๊ะ">
@@ -311,6 +316,80 @@ export default function CashierClient() {
           </div>
         </div>
       )}
+      {/* Move Table Modal Overlay */}
+      {moveModalOpen && selectedTable && (() => {
+        const availableTables = tables.filter(t => t.status === 'Available');
+        return (
+          <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[100] flex items-center justify-center p-4">
+            <div className="bg-white rounded-3xl p-6 sm:p-8 max-w-md w-full shadow-2xl">
+              <div className="flex items-center justify-between mb-4">
+                <div>
+                  <h2 className="text-xl font-bold text-slate-900 flex items-center gap-2">
+                    <ArrowRightLeft size={20} className="text-blue-600" />
+                    ย้ายโต๊ะ {selectedTable.tableNumber}
+                  </h2>
+                  <p className="text-sm text-slate-500 mt-1">เลือกโต๊ะปลายทางที่ว่าง</p>
+                </div>
+                <button
+                  onClick={closeMoveTableModal}
+                  disabled={isProcessing}
+                  className="p-2 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-full transition-colors"
+                >
+                  <X size={20} />
+                </button>
+              </div>
+
+              {availableTables.length === 0 ? (
+                <div className="py-10 text-center bg-slate-50 rounded-2xl border border-dashed border-slate-200">
+                  <p className="text-slate-600 font-medium">ไม่มีโต๊ะว่างให้ย้ายในขณะนี้</p>
+                </div>
+              ) : (
+                <div className="grid grid-cols-3 gap-3 max-h-64 overflow-y-auto py-1">
+                  {availableTables.map(table => {
+                    const isSelected = selectedMoveTargetId === table.id;
+                    return (
+                      <button
+                        key={table.id}
+                        type="button"
+                        onClick={() => setSelectedMoveTargetId(table.id)}
+                        disabled={isProcessing}
+                        className={`p-4 rounded-2xl border-2 font-bold text-center transition-all flex flex-col items-center justify-center gap-1 ${
+                          isSelected
+                            ? 'border-blue-600 bg-blue-50 text-blue-700 shadow-sm'
+                            : 'border-slate-200 bg-white text-slate-800 hover:border-blue-300 hover:bg-slate-50'
+                        }`}
+                      >
+                        <span className="text-xs font-medium text-slate-500">โต๊ะ</span>
+                        <span className="text-2xl leading-none">{table.tableNumber}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+
+              <div className="flex gap-3 mt-6">
+                <button
+                  type="button"
+                  onClick={closeMoveTableModal}
+                  disabled={isProcessing}
+                  className="flex-1 py-3 bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium rounded-xl transition-colors"
+                >
+                  ยกเลิก
+                </button>
+                <button
+                  type="button"
+                  onClick={() => selectedMoveTargetId && handleConfirmMoveTable(selectedMoveTargetId)}
+                  disabled={!selectedMoveTargetId || isProcessing}
+                  className="flex-[2] py-3 bg-blue-600 hover:bg-blue-700 disabled:bg-blue-300 disabled:cursor-not-allowed text-white font-medium rounded-xl flex justify-center items-center gap-2 transition-all shadow-md"
+                >
+                  {isProcessing ? "กำลังย้ายโต๊ะ..." : "ยืนยันการย้ายโต๊ะ"}
+                </button>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
+
       {/* Print Modal Overlay */}
       {printModalOpen && selectedTable && (
         <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[100] flex items-center justify-center p-4 print:bg-white print:p-0">

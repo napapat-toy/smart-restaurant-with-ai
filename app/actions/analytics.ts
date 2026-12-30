@@ -86,13 +86,11 @@ export async function getAnnualAnalytics(year: number): Promise<AnnualAnalyticsR
       continue;
     }
 
-    // Include Paid, Served, Cooking, Pending in sales calculations (excluding only Cancelled)
-    // For pure traditional accounts, only Paid orders can be considered revenue,
-    // but in a live restaurant dashboard, we summarize all completed/active bills.
-    const isPaid = order.status === "Paid";
-    if (isPaid) {
-      paidOrdersCount++;
+    // Only count Paid orders as revenue and in sales breakdowns
+    if (order.status !== "Paid") {
+      continue;
     }
+    paidOrdersCount++;
 
     const orderAmount = order.totalAmount || 0;
     totalRevenue += orderAmount;
@@ -169,8 +167,7 @@ export async function getAnnualAnalytics(year: number): Promise<AnnualAnalyticsR
     ordersCount: val.ordersCount
   })).sort((a, b) => b.revenue - a.revenue);
 
-  const activeOrdersCount = orders.length - cancelledOrdersCount;
-  const averageOrderValue = activeOrdersCount > 0 ? Math.round(totalRevenue / activeOrdersCount) : 0;
+  const averageOrderValue = paidOrdersCount > 0 ? Math.round(totalRevenue / paidOrdersCount) : 0;
 
   return {
     year,

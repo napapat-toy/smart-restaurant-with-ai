@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { getDiscounts, createDiscount, deleteDiscount } from "@/app/actions/discount";
-import { Ticket, Plus, Trash2, Calendar, DollarSign, Percent, AlertCircle } from "lucide-react";
+import { getDiscounts, createDiscount, deleteDiscount, toggleDiscountActive } from "@/app/actions/discount";
+import { Ticket, Plus, Trash2, Calendar, DollarSign, Percent, AlertCircle, ToggleLeft, ToggleRight } from "lucide-react";
 import { formatPrice } from "@/lib/utils";
 
 export function DiscountsTab() {
@@ -49,6 +49,7 @@ export function DiscountsTab() {
         type: discountType === "percent" ? "percentage" : "fixed",
         value: Number(value),
         minOrderAmount: Number(minOrderAmount),
+        maxDiscountAmount: discountType === "percent" ? Number(maxDiscountAmount) : 0,
         maxUsage: Number(usageLimit),
         startsAt: startDate ? startDate : null,
         expiresAt: endDate ? endDate : null,
@@ -67,6 +68,27 @@ export function DiscountsTab() {
       }
     } catch (err: any) {
       alert(err.message || "เกิดข้อผิดพลาดในการสร้างคูปอง");
+    }
+  };
+
+  const handleToggleActive = async (discountId: string, currentActive: boolean) => {
+    const nextActive = !currentActive;
+    setDiscounts((prev) =>
+      prev.map((d) => (d.id === discountId ? { ...d, isActive: nextActive } : d))
+    );
+    try {
+      const result = await toggleDiscountActive(discountId, nextActive);
+      if (!result.success) {
+        setDiscounts((prev) =>
+          prev.map((d) => (d.id === discountId ? { ...d, isActive: currentActive } : d))
+        );
+        alert("เกิดข้อผิดพลาดในการเปลี่ยนสถานะคูปอง");
+      }
+    } catch (err: any) {
+      setDiscounts((prev) =>
+        prev.map((d) => (d.id === discountId ? { ...d, isActive: currentActive } : d))
+      );
+      alert(err.message || "เกิดข้อผิดพลาดในการเปลี่ยนสถานะคูปอง");
     }
   };
 
@@ -241,7 +263,7 @@ export function DiscountsTab() {
               <div 
                 key={discount.id} 
                 className={`bg-white border rounded-3xl p-6 flex flex-col justify-between shadow-sm relative overflow-hidden transition-all hover:shadow-md ${
-                  isExpired || isLimitReached ? "border-slate-100 opacity-60" : "border-slate-100"
+                  isExpired || isLimitReached || !discount.isActive ? "border-slate-100 opacity-60" : "border-slate-100"
                 }`}
               >
                 <div className="flex justify-between items-start mb-4">
@@ -253,13 +275,26 @@ export function DiscountsTab() {
                     <span className="text-slate-400 block text-[10px] mt-1">ID: {discount.id}</span>
                   </div>
                   
-                  <button
-                    onClick={() => handleDelete(discount.id)}
-                    className="p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-xl transition-all"
-                    title="ลบคูปองส่วนลด"
-                  >
-                    <Trash2 size={16} />
-                  </button>
+                  <div className="flex items-center gap-1">
+                    <button
+                      onClick={() => handleToggleActive(discount.id, discount.isActive)}
+                      className={`p-2 rounded-xl transition-all ${
+                        discount.isActive
+                          ? "text-emerald-600 hover:bg-emerald-50"
+                          : "text-slate-400 hover:text-slate-600 hover:bg-slate-100"
+                      }`}
+                      title={discount.isActive ? "ปิดใช้งานคูปอง" : "เปิดใช้งานคูปอง"}
+                    >
+                      {discount.isActive ? <ToggleRight size={18} /> : <ToggleLeft size={18} />}
+                    </button>
+                    <button
+                      onClick={() => handleDelete(discount.id)}
+                      className="p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-xl transition-all"
+                      title="ลบคูปองส่วนลด"
+                    >
+                      <Trash2 size={16} />
+                    </button>
+                  </div>
                 </div>
 
                 <div className="space-y-2 mb-6">
@@ -279,6 +314,13 @@ export function DiscountsTab() {
                       )}
                     </span>
                   </div>
+
+                  {discount.type === "percentage" && discount.maxDiscountAmount > 0 && (
+                    <div className="flex justify-between text-xs">
+                      <span className="text-slate-500 font-semibold">ลดสูงสุด:</span>
+                      <span className="text-slate-800 font-bold">{formatPrice(discount.maxDiscountAmount)}</span>
+                    </div>
+                  )}
 
                   <div className="flex justify-between text-xs">
                     <span className="text-slate-500 font-semibold">ขั้นต่ำการสั่งซื้อ:</span>
@@ -310,6 +352,11 @@ export function DiscountsTab() {
                 {isLimitReached && !isExpired && (
                   <div className="bg-amber-50 border border-amber-100 text-amber-600 text-[10px] font-bold text-center py-1.5 rounded-xl uppercase tracking-wider">
                     สิทธิ์เต็มแล้ว
+                  </div>
+                )}
+                {!discount.isActive && !isExpired && !isLimitReached && (
+                  <div className="bg-slate-100 border border-slate-200 text-slate-600 text-[10px] font-bold text-center py-1.5 rounded-xl uppercase tracking-wider">
+                    ปิดใช้งานชั่วคราว
                   </div>
                 )}
               </div>

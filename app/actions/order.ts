@@ -6,6 +6,7 @@ import { MenuItem } from "@/models/MenuItem";
 import { Table } from "@/models/Table";
 import { Order } from "@/models/Order";
 import { RateLimit } from "@/models/RateLimit";
+import { isSoldOutEffective } from "@/lib/utils";
 
 export async function submitOrder(
   tableId: string,
@@ -67,7 +68,7 @@ export async function submitOrder(
 
       if (!realMenuItem) throw new Error(`Menu item ${item.itemId} not found`);
 
-      if (!realMenuItem.isAvailable || realMenuItem.soldOutToday) {
+      if (!realMenuItem.isAvailable || isSoldOutEffective(realMenuItem.soldOutToday, realMenuItem.soldOutDate)) {
         throw new Error(`เมนู "${realMenuItem.name}" หมดหรือปิดจำหน่ายชั่วคราว กรุณาลบออกจากตะกร้า`);
       }
 

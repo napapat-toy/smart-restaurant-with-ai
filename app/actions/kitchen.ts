@@ -6,6 +6,7 @@ import { MenuItem } from "@/models/MenuItem";
 import { verifyRole } from "./auth";
 import { revalidateTag } from "next/cache";
 import { clearRecommendationCache } from "./recommendations";
+import { isSoldOutEffective } from "@/lib/utils";
 
 export async function getActiveOrders() {
   await verifyRole(["admin", "kitchen"]);
@@ -40,21 +41,24 @@ export async function getMenuAvailability() {
   await verifyRole(["admin", "kitchen"]);
   await connectToDatabase();
   const items = await MenuItem.find({ isAvailable: true })
-    .select("_id name category soldOutToday")
+    .select("_id name category soldOutToday soldOutDate")
     .sort({ category: 1, name: 1 })
     .lean();
   return items.map((item: any) => ({
     id: item._id.toString(),
     name: item.name,
     category: item.category,
-    soldOutToday: item.soldOutToday || false,
+    soldOutToday: isSoldOutEffective(item.soldOutToday, item.soldOutDate),
   }));
 }
 
 export async function toggleMenuSoldOut(menuItemId: string, soldOut: boolean) {
   await verifyRole(["admin", "kitchen"]);
   await connectToDatabase();
-  await MenuItem.findByIdAndUpdate(menuItemId, { soldOutToday: soldOut });
+  await MenuItem.findByIdAndUpdate(menuItemId, {
+    soldOutToday: soldOut,
+    soldOutDate: soldOut ? new Date() : null,
+  });
   // Invalidate the menu cache so customers see the change within 30s
   revalidateTag("menu-items", "max");
   await clearRecommendationCache();

@@ -3,6 +3,7 @@
 import connectToDatabase from "@/lib/mongodb";
 import { MenuItem } from "@/models/MenuItem";
 import { Category } from "@/models/Category";
+import { isSoldOutEffective } from "@/lib/utils";
 import { unstable_cache } from "next/cache";
 
 export const getMenuData = unstable_cache(
@@ -12,8 +13,11 @@ export const getMenuData = unstable_cache(
     // Fallback if no categories exist in the new model yet
     let categories = await Category.find().sort({ order: 1 }).lean();
     
-    // Exclude items that are unavailable OR sold out today
-    const items = await MenuItem.find({ isAvailable: true, soldOutToday: { $ne: true } }).lean();
+    // Exclude items that are unavailable OR effectively sold out today (Asia/Bangkok)
+    const rawItems = await MenuItem.find({ isAvailable: true }).lean();
+    const items = rawItems.filter(
+      (item: any) => !isSoldOutEffective(item.soldOutToday, item.soldOutDate)
+    );
     const formattedItems = items.map((item: any) => ({
       ...item,
       id: item._id.toString(),

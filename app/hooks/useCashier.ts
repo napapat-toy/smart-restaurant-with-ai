@@ -20,6 +20,8 @@ export function useCashier() {
   const [showSuccess, setShowSuccess] = useState(false);
   const [isMember, setIsMember] = useState(false);
   const [printModalOpen, setPrintModalOpen] = useState(false);
+  const [moveModalOpen, setMoveModalOpen] = useState(false);
+  const [selectedMoveTargetId, setSelectedMoveTargetId] = useState<string | null>(null);
   const printRef = useRef<HTMLDivElement>(null);
   
   // Promo code & recommendations state
@@ -154,33 +156,32 @@ export function useCashier() {
     }
   };
 
-  const handleMoveTable = async () => {
+  const openMoveTableModal = () => {
     if (!selectedTable) return;
-    const availableTables = tables.filter(t => t.status === 'Available');
-    if (availableTables.length === 0) {
-      alert("ไม่มีโต๊ะว่างให้ย้ายในขณะนี้");
-      return;
-    }
-    
-    // Create a simple prompt string showing available tables
-    const availableNumbers = availableTables.map(t => t.tableNumber).join(", ");
-    const destNumber = prompt(`ย้ายจากโต๊ะ ${selectedTable.tableNumber}\nโต๊ะที่ว่าง: ${availableNumbers}\n\nกรุณาพิมพ์หมายเลขโต๊ะปลายทาง:`);
-    
-    if (!destNumber) return;
-    
-    const targetTable = availableTables.find(t => t.tableNumber === destNumber);
+    setSelectedMoveTargetId(null);
+    setMoveModalOpen(true);
+  };
+
+  const closeMoveTableModal = () => {
+    setMoveModalOpen(false);
+    setSelectedMoveTargetId(null);
+  };
+
+  const handleConfirmMoveTable = async (targetTableId: string) => {
+    if (!selectedTable || !targetTableId) return;
+    const targetTable = tables.find(t => t.id === targetTableId);
     if (!targetTable) {
       alert("หมายเลขโต๊ะไม่ถูกต้อง หรือโต๊ะนั้นไม่ว่าง");
       return;
     }
 
-    if (!confirm(`ยืนยันการย้ายโต๊ะ ${selectedTable.tableNumber} ไปยังโต๊ะ ${targetTable.tableNumber} หรือไม่?`)) return;
-
     setIsProcessing(true);
-    const result = await moveTable(selectedTable.id, targetTable.id);
+    const result = await moveTable(selectedTable.id, targetTableId);
     setIsProcessing(false);
-    
+
     if (result.success) {
+      setMoveModalOpen(false);
+      setSelectedMoveTargetId(null);
       setSelectedTable(null);
       fetchTables();
       alert(`ย้ายโต๊ะสำเร็จ! โปรดพิมพ์ QR Code ใหม่ให้โต๊ะ ${targetTable.tableNumber}`);
@@ -198,6 +199,8 @@ export function useCashier() {
     showSuccess,
     isMember,
     printModalOpen,
+    moveModalOpen,
+    selectedMoveTargetId,
     printRef,
     promoCodeInput,
     appliedPromo,
@@ -210,12 +213,15 @@ export function useCashier() {
     setIsMember,
     setPromoCodeInput,
     setPrintModalOpen,
+    setSelectedMoveTargetId,
     handleApplyPromo,
     handleRemovePromo,
     handlePayment,
     handleOpenTable,
     handlePrint,
     handleCancelTable,
-    handleMoveTable,
+    openMoveTableModal,
+    closeMoveTableModal,
+    handleConfirmMoveTable,
   };
 }

@@ -20,6 +20,7 @@ export interface IMenuItem extends Document {
   category: string;
   isAvailable: boolean;
   soldOutToday: boolean;
+  soldOutDate?: Date | null;
   options?: IMenuOptionGroup[];
 }
 
@@ -44,6 +45,7 @@ const MenuItemSchema = new Schema<IMenuItem>(
     category: { type: String, required: true },
     isAvailable: { type: Boolean, default: true },
     soldOutToday: { type: Boolean, default: false },
+    soldOutDate: { type: Date, default: null },
     options: [MenuOptionGroupSchema],
   },
   { timestamps: true }

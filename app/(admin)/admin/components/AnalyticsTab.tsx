@@ -24,6 +24,7 @@ import { formatPrice } from "@/lib/utils";
 
 export function AnalyticsTab() {
   const currentYear = new Date().getFullYear();
+  const availableYears = Array.from({ length: 4 }, (_, i) => currentYear - i);
   const [selectedYear, setSelectedYear] = useState<number>(currentYear);
   const [data, setData] = useState<AnnualAnalyticsResult | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
@@ -210,9 +211,9 @@ export function AnalyticsTab() {
               onChange={(e) => setSelectedYear(parseInt(e.target.value))}
               className="bg-transparent text-slate-700 text-sm font-semibold focus:outline-none w-full cursor-pointer"
             >
-              <option value={2026}>ปี ค.ศ. 2026</option>
-              <option value={2025}>ปี ค.ศ. 2025</option>
-              <option value={2024}>ปี ค.ศ. 2024</option>
+              {availableYears.map((year) => (
+                <option key={year} value={year}>ปี ค.ศ. {year}</option>
+              ))}
             </select>
           </div>
           
